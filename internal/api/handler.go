@@ -20,7 +20,7 @@ func New(s *store.Store, version string) http.Handler {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
 	mux.HandleFunc("GET /version", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]string{"ver": version})
+		writeJSON(w, http.StatusOK, map[string]string{"version_number": version})
 	})
 	mux.HandleFunc("GET /items", h.list)
 	mux.HandleFunc("POST /items", h.create)
