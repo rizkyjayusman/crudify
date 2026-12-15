@@ -81,7 +81,7 @@ func TestVersion(t *testing.T) {
 	rec := do(t, New(store.New(), "1.2.3"), "GET", "/version", "")
 	var body map[string]string
 	json.Unmarshal(rec.Body.Bytes(), &body)
-	if rec.Code != http.StatusOK || body["version"] != "1.2.3" {
+	if rec.Code != http.StatusOK || body["version_number"] != "1.2.3" {
 		t.Fatalf("version: got %d %v", rec.Code, body)
 	}
 }
