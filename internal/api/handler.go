@@ -13,11 +13,14 @@ import (
 
 type Handler struct{ s *store.Store }
 
-func New(s *store.Store) http.Handler {
+func New(s *store.Store, version string) http.Handler {
 	h := &Handler{s: s}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	})
+	mux.HandleFunc("GET /version", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"version": version})
 	})
 	mux.HandleFunc("GET /items", h.list)
 	mux.HandleFunc("POST /items", h.create)

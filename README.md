@@ -9,6 +9,7 @@ Container Registry (GHCR).
 | Method | Path          | Description      | Success |
 |--------|---------------|------------------|---------|
 | GET    | `/healthz`    | Health check     | 200     |
+| GET    | `/version`    | Running version  | 200     |
 | GET    | `/items`      | List items       | 200     |
 | POST   | `/items`      | Create item      | 201     |
 | GET    | `/items/{id}` | Get one item     | 200     |
@@ -70,6 +71,12 @@ docker push ghcr.io/$GH_USER/crudify:0.1.0
 docker push ghcr.io/$GH_USER/crudify:latest
 ```
 
+**Multi-platform builds:** if you get `Multi-platform build is not supported
+for the docker driver`, create a buildx builder once with
+`docker buildx create --name multiarch --driver docker-container --use --bootstrap`.
+You can instead turn on "Use containerd for pulling and storing images" in
+Docker Desktop's settings.
+
 **Apple Silicon note:** a plain `docker build` on an M-series Mac produces an
 `arm64` image, which won't run on most `amd64` servers. Push a multi-arch image
 instead:
@@ -96,24 +103,74 @@ docker pull ghcr.io/$GH_USER/crudify:latest
 docker run --rm -p 8080:8080 ghcr.io/$GH_USER/crudify:latest
 ```
 
+## Releases and versioning (automated)
+
+Version numbers follow [SemVer](https://semver.org) and come from
+[Conventional Commits](https://www.conventionalcommits.org) via
+[release-please](https://github.com/googleapis/release-please).
+
+| Commit message                  | Next release (from 1.4.2) |
+|---------------------------------|---------------------------|
+| `fix: handle empty name`        | 1.4.3 (patch)             |
+| `feat: add search endpoint`     | 1.5.0 (minor)             |
+| `feat!: rename /items` or a `BREAKING CHANGE:` footer | 2.0.0 (major) |
+| `chore:`, `docs:`, `test:` ...  | no release                |
+
+While the version is below 1.0, a breaking change bumps the minor number instead.
+
+How a release happens:
+
+1. Merge commits to `main`. release-please opens or updates a
+   **"chore(main): release X.Y.Z"** pull request with the next version and a
+   `CHANGELOG.md` entry.
+2. Merge that pull request when you're ready to ship. release-please tags
+   `vX.Y.Z`, creates a GitHub Release, and calls `docker.yml` to publish the
+   image.
+3. The image is tagged `X.Y.Z`, `X.Y`, `X` (from 1.0 on) and `latest`. The
+   binary reports the version at `GET /version` and in its startup log.
+
+| Image tag     | Meaning                                   | Moves? |
+|---------------|-------------------------------------------|--------|
+| `1.4.2`       | That exact release                        | never  |
+| `1.4`         | Newest 1.4.x patch                        | yes    |
+| `1`           | Newest 1.x release                        | yes    |
+| `latest`      | Newest release                            | yes    |
+| `main`, `sha-abc1234` | Unreleased builds from `main`     | `main` moves |
+
+Pin production to an exact version (or `@sha256:` digest), never `latest`.
+Never re-push an existing version tag; ship a new patch instead.
+
+One-time repo setting: go to Settings → Actions → General → Workflow
+permissions, select **Read and write permissions**, and check **Allow GitHub
+Actions to create and approve pull requests**. Without these, release-please
+can't open its pull request.
+
+Current version is tracked in `.release-please-manifest.json` (starts at
+`0.1.0`). Tags created by release-please don't trigger other workflows (a
+GitHub rule for `GITHUB_TOKEN`), which is why `release-please.yml` calls
+`docker.yml` directly instead of relying on the tag push.
+
 ## Publish automatically with GitHub Actions
 
 `.github/workflows/docker.yml` runs the tests, builds a multi-arch image
 (amd64 and arm64) and pushes it to `ghcr.io/<owner>/<repo>`. It uses the built-in
 `GITHUB_TOKEN`, so you don't need a PAT.
 
-| Trigger             | Tags pushed                          |
-|---------------------|--------------------------------------|
-| push to `main`      | `main`, `latest`, `sha-<short>`      |
-| push tag `v1.2.3`   | `1.2.3`, `sha-<short>`               |
-| pull request        | builds only, doesn't push            |
+| Trigger                    | Tags pushed                              |
+|----------------------------|------------------------------------------|
+| push to `main`             | `main`, `sha-<short>`                    |
+| release-please release     | `1.2.3`, `1.2`, `1`\*, `latest`          |
+| manual tag `v1.2.3` push   | `1.2.3`, `1.2`, `1`\*, `latest`, `sha-<short>` |
+| pull request               | builds only, doesn't push                |
+
+\* The major-only tag is skipped for 0.x versions.
 
 Set it up:
 
 ```sh
 git init && git add . && git commit -m "Initial commit"
 gh repo create crudify --public --source=. --push     # or create on github.com and push
-git tag v0.1.0 && git push origin v0.1.0               # release build
+# from now on, releases come from merging the release-please PR
 ```
 
 If the push step fails with `403 permission_denied`, go to repo Settings →

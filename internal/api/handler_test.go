@@ -19,7 +19,7 @@ func do(t *testing.T, h http.Handler, method, path, body string) *httptest.Respo
 }
 
 func TestCRUDLifecycle(t *testing.T) {
-	h := New(store.New())
+	h := New(store.New(), "test")
 
 	rec := do(t, h, "POST", "/items", `{"name":"Pen","description":"blue","price":1.5}`)
 	if rec.Code != http.StatusCreated {
@@ -57,7 +57,7 @@ func TestCRUDLifecycle(t *testing.T) {
 }
 
 func TestValidation(t *testing.T) {
-	h := New(store.New())
+	h := New(store.New(), "test")
 	cases := []struct {
 		method, path, body string
 		want               int
@@ -74,5 +74,14 @@ func TestValidation(t *testing.T) {
 		if rec := do(t, h, c.method, c.path, c.body); rec.Code != c.want {
 			t.Errorf("%s %s %s: want %d, got %d", c.method, c.path, c.body, c.want, rec.Code)
 		}
+	}
+}
+
+func TestVersion(t *testing.T) {
+	rec := do(t, New(store.New(), "1.2.3"), "GET", "/version", "")
+	var body map[string]string
+	json.Unmarshal(rec.Body.Bytes(), &body)
+	if rec.Code != http.StatusOK || body["version"] != "1.2.3" {
+		t.Fatalf("version: got %d %v", rec.Code, body)
 	}
 }

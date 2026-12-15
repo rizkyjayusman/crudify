@@ -14,6 +14,9 @@ import (
 	"crudify/internal/store"
 )
 
+// version is set at build time: go build -ldflags "-X main.version=1.2.3"
+var version = "dev"
+
 func main() {
 	port := os.Getenv("PORT")
 	if port == "" {
@@ -22,12 +25,12 @@ func main() {
 
 	srv := &http.Server{
 		Addr:              ":" + port,
-		Handler:           api.New(store.New()),
+		Handler:           api.New(store.New(), version),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
 	go func() {
-		log.Printf("crudify listening on :%s", port)
+		log.Printf("crudify %s listening on :%s", version, port)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatal(err)
 		}
